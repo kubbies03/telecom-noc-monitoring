@@ -1,0 +1,78 @@
+groups:
+  - name: telecom_availability
+    rules:
+      - alert: NodeDown
+        expr: up{job="telecom-nodes"} == 0 or up{job="node"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Node {{ $labels.instance }} is DOWN"
+          description: "Target {{ $labels.instance }} (job {{ $labels.job }}) has been unreachable for over 1 minute."
+
+      - alert: LinkDown
+        expr: probe_success{job="blackbox-icmp"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Transmission link to {{ $labels.instance }} is DOWN"
+          description: "ICMP probe to {{ $labels.instance }} failing for over 1 minute — possible link/transmission fault."
+
+      - alert: WebsiteDown
+        expr: probe_success{job="blackbox-http"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Website/service {{ $labels.instance }} is unreachable"
+          description: "HTTP probe to {{ $labels.instance }} has failed for over 2 minutes."
+
+  - name: telecom_qos
+    rules:
+      - alert: HighLatency
+        expr: telecom_node_latency_ms > 150
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High latency on {{ $labels.node }} ({{ $labels.region }})"
+          description: "Latency {{ $value | printf \"%.1f\" }} ms exceeds 150 ms threshold for 5 minutes."
+
+      - alert: HighPacketLoss
+        expr: telecom_node_packet_loss_percent > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Packet loss on {{ $labels.node }} ({{ $labels.region }})"
+          description: "Packet loss {{ $value | printf \"%.2f\" }}% exceeds 1% threshold for 5 minutes."
+
+      - alert: LinkAvailabilityLow
+        expr: telecom_node_availability_percent < 99.9
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "SLA breach: availability low on {{ $labels.node }}"
+          description: "Availability {{ $value | printf \"%.3f\" }}% is below carrier-grade SLA (99.9%) for 10 minutes."
+
+      - alert: LowThroughput
+        expr: telecom_node_throughput_mbps < 50
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low throughput on {{ $labels.node }} ({{ $labels.region }})"
+          description: "Throughput {{ $value | printf \"%.1f\" }} Mbps below 50 Mbps for 10 minutes — possible congestion."
+
+  - name: telecom_probe
+    rules:
+      - alert: ProbeHighLatency
+        expr: probe_duration_seconds{job="blackbox-icmp"} * 1000 > 200
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High round-trip latency to {{ $labels.instance }}"
+          description: "ICMP RTT {{ $value | printf \"%.0f\" }} ms exceeds 200 ms for 5 minutes."
